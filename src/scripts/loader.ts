@@ -2,17 +2,10 @@ import { shouldUseStaticLayout } from "./static-layout";
 
 const loader = document.querySelector<HTMLElement>("[data-loader]");
 const preload = document.querySelector<HTMLElement>("[data-loader-preload]");
-const loadanim = document.querySelector<HTMLElement>("[data-loadanim]");
-const loaderDots = Array.from(document.querySelectorAll<HTMLElement>("[data-loader-dot]"));
 
-const dotShowDelays = [250, 300, 350, 400, 450, 500, 550, 600];
-const dotHideDelays = [1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800];
-const cycleDuration = 1800;
-const lingerDuration = 2000;
-const exitDuration = 1000;
-const timers: number[] = [];
+const dotInterval = 100;
+const heroDelay = 250;
 const scrollKeys = new Set([" ", "ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp"]);
-let isCleanedUp = false;
 
 function resetScroll(): void {
   window.scrollTo(0, 0);
@@ -50,84 +43,47 @@ function unlockScroll(): void {
   window.removeEventListener("scroll", keepScrollAtTop);
 }
 
-function clearTimers(): void {
-  for (const timer of timers) {
-    window.clearTimeout(timer);
-  }
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-function queue(callback: () => void, delay: number): void {
-  timers.push(window.setTimeout(callback, delay));
-}
-
-function animateLoaderDots(): void {
-  loaderDots.forEach((dot, index) => {
-    queue(() => {
-      dot.classList.add("is-visible");
-    }, dotShowDelays[index]);
-
-    queue(() => {
-      dot.classList.remove("is-visible");
-    }, dotHideDelays[index]);
+function scheduleSweep(dots: NodeListOf<HTMLElement>, start: number): number {
+  const hideStart = start + dots.length * dotInterval;
+  dots.forEach((dot, index) => {
+    const offset = index * dotInterval;
+    window.setTimeout(() => dot.classList.add("is-visible"), start + offset);
+    window.setTimeout(() => dot.classList.remove("is-visible"), hideStart + offset);
   });
-
-  queue(animateLoaderDots, cycleDuration);
+  return hideStart + (dots.length - 1) * dotInterval;
 }
 
-function cleanupLoader(): void {
-  if (isCleanedUp) {
-    return;
+async function playIntro(loader: HTMLElement): Promise<void> {
+  const isStatic = shouldUseStaticLayout();
+  resetScroll();
+
+  if (!isStatic) {
+    lockScroll();
+    const dots = loader.querySelectorAll<HTMLElement>("[data-loader-dot]");
+
+    const firstEnd = scheduleSweep(dots, 250);
+    const secondEnd = scheduleSweep(dots, firstEnd + dotInterval);
+    await wait(secondEnd);
   }
 
-  isCleanedUp = true;
-  resetScroll();
-  clearTimers();
-  unlockScroll();
+  loader.remove();
+  preload?.remove();
+
+  if (!isStatic) {
+    await wait(heroDelay);
+    resetScroll();
+    unlockScroll();
+    document.body.classList.add("is-loaded");
+  }
+
   document.documentElement.classList.remove("is-loading");
   document.body.classList.remove("is-loading");
-  loader?.remove();
-  preload?.remove();
-}
-
-function exitLoader(): void {
-  resetScroll();
-
-  loadanim?.addEventListener(
-    "transitionend",
-    (event) => {
-      if (event.propertyName === "transform") {
-        cleanupLoader();
-      }
-    },
-    { once: true },
-  );
-
-  document.body.classList.add("is-loaded");
-
-  queue(cleanupLoader, exitDuration + 100);
-}
-
-function startExitTimer(): void {
-  queue(exitLoader, lingerDuration);
 }
 
 if (loader) {
-  if ("scrollRestoration" in window.history) {
-    window.history.scrollRestoration = "manual";
-  }
-
-  if (shouldUseStaticLayout()) {
-    cleanupLoader();
-  } else {
-    document.documentElement.classList.add("is-loading");
-    resetScroll();
-    lockScroll();
-    animateLoaderDots();
-
-    if (document.readyState === "complete") {
-      startExitTimer();
-    } else {
-      window.addEventListener("load", startExitTimer, { once: true });
-    }
-  }
+  void playIntro(loader);
 }

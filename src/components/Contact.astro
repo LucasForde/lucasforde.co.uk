@@ -1,31 +1,34 @@
 ---
+import { ArrowUpRight, Mail, Phone, UserRound } from "@lucide/astro";
+import { directContacts } from "../contact";
+
+const contactIcons = { Email: Mail, Phone };
 const year = new Date().getFullYear();
 ---
 
 <section class="panel panel--contact" data-contact-section aria-labelledby="contact-details-heading">
-  <article class="copy copy--contact">
-    <header class="contact-header">
-      <div>
-        <p class="contact-eyebrow">Get in touch</p>
-        <h2 id="contact-details-heading">Let's discuss your website.</h2>
-      </div>
-      <p>For a new project, improvements to an existing site or managed hosting, contact me directly.</p>
+  <article class="content-column content-pair copy--contact">
+    <header class="content-header">
+      <p class="content-label">Get in touch</p>
+      <h2 id="contact-details-heading">Let’s discuss your <span>website.</span></h2>
+      <p class="content-lead">For a new project, improvements to an existing site or managed hosting, contact me directly.</p>
     </header>
 
-    <div class="contact-methods" aria-label="Contact details">
+    <dl class="content-rows contact-methods" aria-label="Contact details">
+      {directContacts.map(({ label, href, text }) => {
+        const Icon = contactIcons[label];
+        return (
+          <div class="contact-method">
+            <dt><Icon aria-hidden="true" />{label}</dt>
+            <dd><a href={href}>{text}</a></dd>
+          </div>
+        );
+      })}
       <div class="contact-method">
-        <p class="contact-method__label">Email</p>
-        <a href="mailto:lucas@lucasforde.co.uk">lucas@lucasforde.co.uk</a>
+        <dt><UserRound aria-hidden="true" />LinkedIn</dt>
+        <dd><a href="https://www.linkedin.com/in/lucasforde/" target="_blank" rel="noopener noreferrer">View profile <ArrowUpRight size={18} aria-hidden="true" /></a></dd>
       </div>
-      <div class="contact-method">
-        <p class="contact-method__label">Phone</p>
-        <a href="tel:+447539498166">07539 498166</a>
-      </div>
-      <div class="contact-method">
-        <p class="contact-method__label">LinkedIn</p>
-        <a href="https://www.linkedin.com/in/lucasforde/" target="_blank" rel="noopener noreferrer">View profile</a>
-      </div>
-    </div>
+    </dl>
   </article>
 
   <footer class="site-footer">

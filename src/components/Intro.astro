@@ -1,67 +1,95 @@
 ---
-import { X } from "@lucide/astro";
+import { ChartNoAxesCombined, Minus, PanelsTopLeft, Plus, Quote, Send, Server, X } from "@lucide/astro";
+import { directContacts } from "../contact";
 ---
 
 <section class="panel panel--intro" data-intro-section aria-labelledby="intro-heading">
-  <article class="intro-content">
-    <header class="intro-header">
-      <div>
-        <p class="intro-eyebrow">Lucas Forde · Tunbridge Wells</p>
-        <h2 id="intro-heading">Web design, development and ongoing support.</h2>
-      </div>
-      <p class="intro-lead">I have over 20 years’ experience building and improving websites and web applications. I work directly with businesses from the first brief through to long-term care.</p>
-    </header>
+  <article class="content-column intro-content">
+    <div class="content-pair">
+      <header class="content-header">
+        <p class="content-label">Lucas Forde · Tunbridge Wells</p>
+        <h2 id="intro-heading">You’ll work <span>directly</span> with me.</h2>
+        <p class="content-lead">I’ve spent over 20 years designing and building websites and web applications. I can start from scratch or take on a site you already have.</p>
+        <details class="intro-contact">
+          <summary>
+            Discuss your website
+            <Plus class="when-closed" size={20} aria-hidden="true" />
+            <Minus class="when-open" size={20} aria-hidden="true" />
+          </summary>
+          <div>
+            {directContacts.map(({ href, text }) => <a href={href}>{text}</a>)}
+          </div>
+        </details>
+      </header>
 
-    <div class="intro-services" aria-label="Services">
-      <section>
-        <h3>Design &amp; build</h3>
-        <p>Websites, landing pages and web applications built for your business.</p>
-      </section>
-      <section>
-        <h3>Improve</h3>
-        <p>Site audits, practical improvements and search engine optimisation.</p>
-      </section>
-      <section>
-        <h3>Communicate</h3>
-        <p>Email campaigns and newsletters planned and delivered with care.</p>
-      </section>
+      <dl class="content-rows intro-services" aria-label="Services">
+        <div>
+          <dt><PanelsTopLeft aria-hidden="true" />New websites</dt>
+          <dd>Design and development for websites, landing pages and web applications.</dd>
+        </div>
+        <div>
+          <dt><ChartNoAxesCombined aria-hidden="true" />Existing websites</dt>
+          <dd>A site review, practical design changes and help getting found in search.</dd>
+        </div>
+        <div>
+          <dt><Send aria-hidden="true" />Email campaigns</dt>
+          <dd>Newsletters and campaigns planned, designed and sent to your customers.</dd>
+        </div>
+      </dl>
     </div>
 
-    <section class="hosting" aria-labelledby="hosting-heading">
-      <header class="hosting-header">
-        <div>
-          <p class="intro-eyebrow">Managed hosting</p>
-          <h2 id="hosting-heading">Hosting with maintenance built in.</h2>
-        </div>
-        <p>UK hosting, SSL, uptime and certificate monitoring, provider backups, routine compatible updates where applicable, and hosting-related support are included in every tier. Prices are per website, with the right level agreed after a site review.</p>
+    <section class="content-pair hosting" aria-labelledby="hosting-heading">
+      <header>
+        <Server class="hosting-icon" size={40} stroke-width={1.6} aria-hidden="true" />
+        <h2 id="hosting-heading">Managed hosting</h2>
+        <p class="hosting-lead">Changing hosts? I can speak to your current provider, move your website and test it, right down to the contact forms.</p>
+        <p class="hosting-detail">Every plan includes UK hosting, SSL, uptime and certificate monitoring, backups from the host and help with hosting issues. I also apply compatible updates where needed.</p>
+        <p class="hosting-detail">Prices are per website. We’ll agree the right plan after I’ve reviewed your site.</p>
       </header>
 
       <div class="hosting-tiers">
         <section class="hosting-tier" aria-labelledby="tier-essential">
           <h3 id="tier-essential">Essential</h3>
           <p class="hosting-tier__price">£45 <span>/ month</span></p>
-          <p class="hosting-tier__description">Hosting with basic upkeep and minor website changes to keep your site running smoothly.</p>
+          <p>Basic maintenance and small site changes.</p>
         </section>
         <section class="hosting-tier" aria-labelledby="tier-care">
           <h3 id="tier-care">Care</h3>
           <p class="hosting-tier__price">£65 <span>/ month</span></p>
-          <p class="hosting-tier__description">More frequent maintenance and website changes, plus monthly traffic reports to help you understand your site's performance.</p>
+          <p>Monthly traffic reports, with more frequent maintenance and changes.</p>
         </section>
         <section class="hosting-tier" aria-labelledby="tier-support">
           <h3 id="tier-support">Support</h3>
           <p class="hosting-tier__price">£85 <span>/ month</span></p>
-          <p class="hosting-tier__description">Regular maintenance and website changes, with traffic reports and practical SEO support to improve your site's visibility.</p>
+          <p>SEO support, traffic reports, regular maintenance and changes.</p>
         </section>
       </div>
     </section>
 
-    <section class="testimonial" aria-labelledby="testimonial-heading">
+    <section class="content-pair testimonial" aria-labelledby="testimonial-heading">
+      <header>
+        <Quote class="testimonial-icon" size={48} aria-hidden="true" />
+        <p class="content-label" id="testimonial-heading">Synergee Ltd · Website migration</p>
+        <p>Within eight days, I’d dealt with Synergee’s previous host, moved the website and checked that its contact forms worked.</p>
+      </header>
       <div>
-        <p class="intro-eyebrow" id="testimonial-heading">Client feedback</p>
-        <blockquote>“From the moment we instructed you, the process was seamless.”</blockquote>
+        <blockquote>“The entire project was completed ahead of schedule and, from my perspective at least, entirely stress-free.”</blockquote>
         <p class="testimonial__credit">Darren Austin FCA, Synergee Ltd</p>
+        <details class="testimonial-letter">
+          <summary>
+            <span class="when-closed">Read the full testimonial</span>
+            <span class="when-open">Close testimonial</span>
+          </summary>
+          <div class="testimonial-transcript">
+            <p>Dear Lucas,</p>
+            <p>I am writing to provide a testimonial for the outstanding service you have delivered since taking over the hosting of our website. From the moment we instructed you, the process was seamless. Within just eight days, you had liaised directly with our previous provider, successfully migrated the website to your platform, thoroughly tested the site, and ensured that the contact forms were functioning correctly. The entire project was completed ahead of schedule and, from my perspective at least, entirely stress-free.</p>
+            <p>As if that were not enough, an unrelated issue emerged with our background email settings at precisely the same time. You promptly engaged with our IT support team, took ownership of the issue, and resolved it. The solution involved navigating more impenetrable acronyms than a spilled tin of alphabet spaghetti, yet you handled it quickly and efficiently.</p>
+            <p>I would have no hesitation whatsoever in recommending your services and look forward to continuing to work with you in the future.</p>
+            <p>Yours sincerely,<br />Darren Austin FCA</p>
+            <a href="/testimonials/synergee-testimonial.jpg" aria-haspopup="dialog" aria-controls="testimonial-dialog" data-testimonial-open>View signed letter</a>
+          </div>
+        </details>
       </div>
-      <a class="intro-link" href="/testimonials/synergee-testimonial.jpg" aria-haspopup="dialog" aria-controls="testimonial-dialog" data-testimonial-open>View the full testimonial</a>
     </section>
   </article>
 

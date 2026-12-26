@@ -208,8 +208,10 @@ function refresh(): void {
   requestRender();
 }
 
-if (requiredNodes.every(Boolean)) {
+if (introSection && requiredNodes.every(Boolean)) {
   refresh();
+  // Expanding either disclosure moves the contact scene down the page.
+  new ResizeObserver(refresh).observe(introSection);
   window.addEventListener("scroll", requestRender, { passive: true });
   window.addEventListener("resize", refresh);
   staticLayoutQuery.addEventListener("change", refresh);

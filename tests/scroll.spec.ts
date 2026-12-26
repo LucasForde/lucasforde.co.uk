@@ -1,91 +1,81 @@
 import { expect, test, type Page } from "@playwright/test";
 
+async function waitForHero(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const title = document.querySelector("[data-hero-title]");
+    return !document.body.classList.contains("is-loading") && title?.getAnimations().length === 0;
+  });
+}
+
 async function openLoadedPage(page: Page): Promise<void> {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.waitForSelector("[data-loader]", { state: "detached", timeout: 6000 });
+  await waitForHero(page);
 }
 
 function isZeroTransform(transform: string): boolean {
   return transform === "none" || transform === "matrix(1, 0, 0, 1, 0, 0)";
 }
 
-test("loader lingers, exits upward, and releases the hero title", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Loader motion is covered on desktop.");
+test("loader runs twice in place, then pauses before hero entry and scroll release", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The static layout skips the loader.");
 
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 10000));
   await page.goto("/", { waitUntil: "domcontentloaded" });
 
-  const loader = page.locator("[data-loader]");
-  await expect(loader).toBeVisible();
+  const ring = page.locator("[data-loadanim]");
+  const dots = page.locator("[data-loader-dot]");
+  const visible = page.locator("[data-loader-dot].is-visible");
+  const title = page.locator("[data-hero-title]");
+  const wheelBlocked = () => page.evaluate(() =>
+    !window.dispatchEvent(new WheelEvent("wheel", { cancelable: true, deltaY: 100 })),
+  );
 
-  const initial = await page.evaluate(() => {
-    const title = document.querySelector<HTMLElement>("[data-hero-title]");
-    const dots = document.querySelectorAll("[data-loader-dot]");
+  await expect(dots).toHaveCount(8);
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "scroll");
+  await expect(page.locator("body")).not.toHaveCSS("overflow-y", "hidden");
+  await expect(title).not.toBeInViewport();
+  expect(await wheelBlocked()).toBe(true);
 
-    if (!title) {
-      return null;
+  const start = await ring.boundingBox();
+  const checkBeat = async (count: number) => {
+    await expect(visible).toHaveCount(count);
+    await page.clock.runFor(99);
+    await expect(visible).toHaveCount(count);
+    await page.clock.runFor(1);
+  };
+
+  const checkRotation = async () => {
+    for (let count = 1; count < 8; count++) {
+      await expect(dots.nth(count - 1)).toHaveClass(/is-visible/);
+      await checkBeat(count);
     }
-
-    return {
-      dotCount: dots.length,
-      htmlLoading: document.documentElement.classList.contains("is-loading"),
-      bodyOverflowY: window.getComputedStyle(document.body).overflowY,
-      htmlOverflowY: window.getComputedStyle(document.documentElement).overflowY,
-      titleTop: title.getBoundingClientRect().top,
-      viewportHeight: window.innerHeight,
-    };
-  });
-
-  expect(initial).not.toBeNull();
-  expect(initial?.dotCount).toBe(8);
-  expect(initial?.htmlLoading).toBe(true);
-  expect(initial?.htmlOverflowY).toBe("scroll");
-  expect(initial?.bodyOverflowY).not.toBe("hidden");
-  expect(initial?.titleTop ?? 0).toBeGreaterThan((initial?.viewportHeight ?? 0) * 0.9);
-
-  await page.mouse.wheel(0, 1000);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-
-  await page.waitForFunction(() => document.body.classList.contains("is-loaded"));
-  await page.waitForTimeout(500);
-
-  const exiting = await page.evaluate(() => {
-    const loader = document.querySelector<HTMLElement>("[data-loader]");
-    const loadanim = document.querySelector<HTMLElement>("[data-loadanim]");
-    const title = document.querySelector<HTMLElement>("[data-hero-title]");
-
-    if (!loader || !loadanim || !title) {
-      return null;
+    expect(await ring.boundingBox()).toEqual(start);
+    for (let remaining = 8; remaining > 0; remaining--) {
+      await expect(dots.last()).toHaveClass(/is-visible/);
+      await checkBeat(remaining);
     }
+  };
 
-    return {
-      loaderTop: window.getComputedStyle(loader).top,
-      loadanimTransform: window.getComputedStyle(loadanim).transform,
-      titleTop: title.getBoundingClientRect().top,
-      viewportHeight: window.innerHeight,
-    };
-  });
+  await page.clock.runFor(250);
+  await checkRotation();
+  await checkBeat(0);
+  await checkRotation();
 
-  expect(exiting).not.toBeNull();
-  expect(exiting?.loaderTop).toBe("0px");
-  expect(exiting?.loadanimTransform).not.toBe("none");
-  expect(exiting?.titleTop ?? 999).toBeLessThan((exiting?.viewportHeight ?? 0) * 0.9);
+  await expect(page.locator("[data-loader], [data-loader-preload]")).toHaveCount(0);
+  await page.clock.runFor(249);
+  await expect(title).not.toBeInViewport();
+  expect(await wheelBlocked()).toBe(true);
 
-  await page.waitForSelector("[data-loader]", { state: "detached", timeout: 6000 });
-
-  const finalState = await page.evaluate(() => {
-    const title = document.querySelector<HTMLElement>("[data-hero-title]");
-    return {
-      htmlLoading: document.documentElement.classList.contains("is-loading"),
-      bodyLoading: document.body.classList.contains("is-loading"),
-      titleTop: title?.getBoundingClientRect().top ?? null,
-    };
-  });
-
-  expect(finalState.titleTop).not.toBeNull();
-  expect(finalState.htmlLoading).toBe(false);
-  expect(finalState.bodyLoading).toBe(false);
-  expect(Math.abs(finalState.titleTop ?? 999)).toBeLessThan(1);
+  await page.clock.runFor(1);
+  expect(await wheelBlocked()).toBe(false);
+  await expect(page.locator("html")).not.toHaveClass(/is-loading/);
+  await expect(page.locator("body")).not.toHaveClass(/is-loading/);
+  await page.clock.resume();
+  await expect(title).toHaveCSS("top", "0px");
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
 test("loader refresh starts and finishes at the top of the page", async ({ page, isMobile }) => {
@@ -99,7 +89,7 @@ test("loader refresh starts and finishes at the top of the page", async ({ page,
   await expect(page.locator("[data-loader]")).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
-  await page.waitForSelector("[data-loader]", { state: "detached", timeout: 6000 });
+  await waitForHero(page);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
@@ -142,7 +132,7 @@ test("static layout matches the original mobile branch", async ({ page, isMobile
     const heroTitle = document.querySelector<HTMLElement>("[data-hero-title]");
     const heroStrapline = heroTitle?.querySelector<HTMLElement>("span");
     const introSection = document.querySelector<HTMLElement>("[data-intro-section]");
-    const copy = document.querySelector<HTMLElement>(".copy");
+    const copy = document.querySelector<HTMLElement>(".copy--contact");
     const contactSection = document.querySelector<HTMLElement>("[data-contact-section]");
     const topImageLayer = document.querySelector<HTMLElement>("[data-image-layer='dash']");
     const bottomImageLayer = document.querySelector<HTMLElement>("[data-image-layer='code']");
@@ -224,7 +214,7 @@ test("static layout matches the original mobile branch", async ({ page, isMobile
   expect(initial?.heroTitleFontSize).toBe("125px");
   expect(initial?.heroTitleLineHeight).toBe("102px");
   expect(initial?.heroStraplineFontSize).toBe("60px");
-  expect(initial?.copyFontSize).toBe("28px");
+  expect(initial?.copyFontSize).toBe("16px");
   expect(initial?.introBackgroundColor).toBe("rgb(23, 75, 102)");
   expect(initial?.contactBackgroundColor).toBe("rgb(24, 24, 24)");
   expect(initial?.heroTitleOffset ?? 0).toBeLessThan(0);
@@ -344,8 +334,6 @@ test("static layout matches the original mobile branch", async ({ page, isMobile
       contactHeight: contactRect.height,
       copyTop: rect.top,
       copyBottom: rect.bottom,
-      copyCenter: rect.top + rect.height / 2,
-      contactCenter: contactRect.top + contactRect.height / 2,
       copyTextAlign: contactCopyStyles.textAlign,
       headingBottom: headingRect.top + headingBlockHeight,
       viewportHeight: window.innerHeight,
@@ -355,10 +343,9 @@ test("static layout matches the original mobile branch", async ({ page, isMobile
   expect(atBottom).not.toBeNull();
   expect(Math.abs(atBottom?.contactTop ?? 999)).toBeLessThan(1);
   expect(Math.abs((atBottom?.contactHeight ?? 0) - (atBottom?.viewportHeight ?? 0))).toBeLessThan(1);
-  expect(atBottom?.copyTextAlign).toBe("center");
-  expect(Math.abs((atBottom?.copyCenter ?? 0) - (atBottom?.contactCenter ?? 999))).toBeLessThan(1);
+  expect(atBottom?.copyTextAlign).toBe("left");
+  expect(Math.abs((atBottom?.copyTop ?? 999) - (atBottom?.contactTop ?? 0))).toBeLessThan(1);
   expect(atBottom?.headingBottom ?? 99999).toBeLessThan(atBottom?.contactTop ?? 0);
-  expect(atBottom?.copyTop ?? -1).toBeGreaterThanOrEqual(0);
   expect(atBottom?.copyBottom ?? 99999).toBeLessThanOrEqual(atBottom?.viewportHeight ?? 0);
 
   await page.setViewportSize({ width: 390, height: 839 });
@@ -389,37 +376,69 @@ test("static layout matches the original mobile branch", async ({ page, isMobile
   });
 });
 
-test("contact details and copyright do not overlap on a short phone viewport", async ({ page, isMobile }) => {
+test("services and contact share a top-aligned responsive grid and direct links", async ({ page, isMobile }) => {
+  await openLoadedPage(page);
+
+  const sections = await page.locator(".content-header").evaluateAll((elements) =>
+    elements.map((header) => {
+      const panel = header.closest(".panel")!.getBoundingClientRect();
+      const title = header.getBoundingClientRect();
+      const list = header.nextElementSibling!;
+      const rows = list.getBoundingClientRect();
+      return {
+        left: title.left,
+        topPadding: title.top - panel.top,
+        width: Math.max(title.right, rows.right) - title.left,
+        sideBySide: rows.left > title.right && Math.abs(rows.top - title.top) < 1,
+        stacked: rows.left === title.left && rows.top > title.bottom,
+        titleSize: getComputedStyle(header.querySelector("h2")!).fontSize,
+        rowStarts: [...list.querySelectorAll("dd")].map((dd) => dd.getBoundingClientRect().left),
+        icons: list.querySelectorAll("dt svg").length,
+      };
+    }),
+  );
+  expect(sections).toHaveLength(2);
+  expect(sections[0]).toEqual(sections[1]);
+  expect(sections[0].topPadding).toBeLessThanOrEqual(72);
+  expect(sections[0].width).toBeLessThanOrEqual(1440);
+  expect(sections[0].icons).toBe(3);
+  expect(sections[0].rowStarts).toHaveLength(3);
+  expect(sections[0].sideBySide).toBe(!isMobile);
+  expect(sections[0].stacked).toBe(isMobile);
+
+  const quickContact = page.locator(".intro-contact");
+  await quickContact.locator("summary").click();
+  const directLinks = quickContact.locator("a");
+  await expect(directLinks).toHaveCount(2);
+  for (const index of [0, 1]) {
+    const link = directLinks.nth(index);
+    await expect(link).toBeVisible();
+    const href = await page.locator(".contact-method a").nth(index).getAttribute("href");
+    await expect(link).toHaveAttribute("href", href!);
+  }
+  await quickContact.locator("summary").click();
+  await expect(directLinks.first()).toBeHidden();
+});
+
+test("contact details and copyright fit a short phone in both orientations", async ({ page, isMobile }) => {
   test.skip(!isMobile, "The short static contact layout is covered on mobile.");
 
-  await page.setViewportSize({ width: 360, height: 640 });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await openLoadedPage(page);
+  for (const viewport of [{ width: 360, height: 640 }, { width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator(".copy--contact .content-label")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".contact-method a")).toHaveCount(3);
+    await expect(page.locator(".site-footer span").first()).toBeInViewport({ ratio: 1 });
 
-  const result = await page.evaluate(async () => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    await new Promise((resolve) => window.requestAnimationFrame(resolve));
-
-    const copy = document.querySelector<HTMLElement>(".copy--contact");
-    const footer = document.querySelector<HTMLElement>(".site-footer");
-    const links = [...document.querySelectorAll<HTMLAnchorElement>(".contact-method a")];
-
-    if (!copy || !footer) return null;
-
-    return {
-      copyBottom: copy.getBoundingClientRect().bottom,
-      footerTop: footer.getBoundingClientRect().top,
-      footerBottom: footer.getBoundingClientRect().bottom,
-      viewportHeight: window.innerHeight,
+    const result = await page.evaluate(() => ({
+      linksBottom: document.querySelector(".contact-methods")!.getBoundingClientRect().bottom,
+      footerTop: document.querySelector(".site-footer")!.getBoundingClientRect().top,
       horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
-      linkCount: links.length,
-    };
-  });
-
-  expect(result).not.toBeNull();
-  expect(result?.copyBottom ?? 999).toBeLessThan(result?.footerTop ?? 0);
-  expect(result?.footerBottom ?? 999).toBeLessThanOrEqual(result?.viewportHeight ?? 0);
-  expect(result?.horizontalOverflow).toBe(false);
-  expect(result?.linkCount).toBe(3);
+    }));
+    expect(result.linksBottom).toBeLessThan(result.footerTop);
+    expect(result.horizontalOverflow).toBe(false);
+  }
 });
 
 test("hero title copies stay aligned through the handoff", async ({ page, isMobile }) => {
@@ -589,6 +608,9 @@ test("contact panel does not jump when contact heading locks", async ({ page, is
   test.skip(isMobile, "Desktop scroll choreography switches to a static layout on mobile.");
 
   await openLoadedPage(page);
+  // Test the threshold after the intro has grown, without a window resize.
+  await page.locator(".testimonial-letter summary").click();
+  await expect(page.locator("[data-testimonial-open]")).toBeVisible();
 
   const result = await page.evaluate(async () => {
     const heading = document.querySelector<HTMLElement>("[data-contact-heading]");
