@@ -352,9 +352,9 @@ body.is-loading:not(.is-loaded) .site-title--hero {
 }
 
 .content-column {
-  --accent: #71edcf;
-  --highlight: #ffcf70;
-  --contrast: #ff957e;
+  --accent: #43d4ff;
+  --highlight: #cad4ef;
+  --contrast: #ff757b;
   --text-secondary: #d9e8ef;
   font-size: 18px;
   line-height: 1.5;
@@ -508,10 +508,6 @@ body.is-loading:not(.is-loaded) .site-title--hero {
   padding: 14px 20px;
   background: var(--accent);
   color: #102e3e;
-}
-
-.intro-contact summary:hover {
-  background: var(--color-foreground);
 }
 
 .intro-contact > div {
