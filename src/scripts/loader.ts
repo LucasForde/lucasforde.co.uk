@@ -47,6 +47,18 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+async function waitForHeroEntry(): Promise<void> {
+  const title = document.querySelector<HTMLElement>("[data-hero-title]");
+  const entry = title?.getAnimations().find(
+    (animation) => animation instanceof CSSTransition && animation.transitionProperty === "top",
+  );
+  if (!entry?.effect) return;
+
+  // Release on completion or cancellation, with the original 100ms safety margin for a stalled transition.
+  const timeout = Number(entry.effect.getComputedTiming().endTime) + 100;
+  await Promise.race([entry.finished.catch(() => undefined), wait(timeout)]);
+}
+
 function scheduleSweep(dots: NodeListOf<HTMLElement>, start: number): number {
   const hideStart = start + dots.length * dotInterval;
   dots.forEach((dot, index) => {
@@ -76,8 +88,9 @@ async function playIntro(loader: HTMLElement): Promise<void> {
   if (!isStatic) {
     await wait(heroDelay);
     resetScroll();
-    unlockScroll();
     document.body.classList.add("is-loaded");
+    await waitForHeroEntry();
+    unlockScroll();
   }
 
   document.documentElement.classList.remove("is-loading");

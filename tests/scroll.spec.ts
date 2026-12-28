@@ -17,7 +17,7 @@ function isZeroTransform(transform: string): boolean {
   return transform === "none" || transform === "matrix(1, 0, 0, 1, 0, 0)";
 }
 
-test("loader runs twice in place, then pauses before hero entry and scroll release", async ({ page, isMobile }) => {
+test("loader runs twice in place and keeps scrolling locked until the hero settles", async ({ page, isMobile }) => {
   test.skip(isMobile, "The static layout skips the loader.");
 
   await page.clock.install();
@@ -69,11 +69,13 @@ test("loader runs twice in place, then pauses before hero entry and scroll relea
   expect(await wheelBlocked()).toBe(true);
 
   await page.clock.runFor(1);
-  expect(await wheelBlocked()).toBe(false);
+  await expect(page.locator("body")).toHaveClass(/is-loaded/);
+  expect(await wheelBlocked()).toBe(true);
+  await expect(title).toHaveCSS("top", "0px");
   await expect(page.locator("html")).not.toHaveClass(/is-loading/);
   await expect(page.locator("body")).not.toHaveClass(/is-loading/);
+  expect(await wheelBlocked()).toBe(false);
   await page.clock.resume();
-  await expect(title).toHaveCSS("top", "0px");
   await page.mouse.wheel(0, 500);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
