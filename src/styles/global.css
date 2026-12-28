@@ -582,12 +582,16 @@ body.is-loading:not(.is-loaded) .site-title--hero {
 .testimonial-icon {
   fill: currentColor;
   stroke-width: 0;
-  color: var(--highlight);
+  color: var(--contrast);
 }
 
 .testimonial .content-label {
   margin-bottom: 10px;
-  color: var(--highlight);
+  color: var(--color-foreground);
+}
+
+.testimonial .content-label + p {
+  color: var(--text-secondary);
 }
 
 .testimonial blockquote {
