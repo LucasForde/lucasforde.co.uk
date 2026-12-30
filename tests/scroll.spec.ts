@@ -95,6 +95,67 @@ test("loader refresh starts and finishes at the top of the page", async ({ page,
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test("shared section links keep the query without the hash, then refresh at the hero", async ({ page, isMobile }) => {
+  await page.goto("/?source=test#managed-hosting");
+  await expect(page.locator("#managed-hosting h2")).toBeInViewport();
+  await expect(page).toHaveURL("/?source=test");
+  await expect(page.locator("[data-loader]")).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveClass(/is-loading/);
+
+  await page.evaluate(() => { location.hash = "synergee"; });
+  await expect(page.locator("#testimonial-heading")).toBeInViewport();
+  await expect(page).toHaveURL("/?source=test");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page).toHaveURL("/?source=test");
+  await expect(page.locator("[data-loader-dot]")).toHaveCount(isMobile ? 0 : 8);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await waitForHero(page);
+  await expect(page.locator("[data-hero-title]")).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("footer links move focus without adding a hash or history entry", async ({ page }) => {
+  await page.goto("/?source=test#contact");
+  await expect(page.locator("#contact .content-label")).toBeInViewport();
+  const historyLength = await page.evaluate(() => history.length);
+  const links = page.getByRole("navigation", { name: "Services" }).getByRole("link");
+  const destinations = [
+    ["Services", "services"],
+    ["Website audit", "free-website-audit"],
+    ["Hosting", "managed-hosting"],
+    ["Testimonials", "synergee"],
+  ];
+  await expect(links).toHaveText(destinations.map(([label]) => label));
+  for (const [index, [, target]] of destinations.entries()) {
+    const link = links.nth(index);
+    await expect(link).toHaveAttribute("href", `#${target}`);
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+    await link.click();
+    await expect(page).toHaveURL("/?source=test");
+    await expect(page.locator(`#${target}`)).toBeFocused();
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+    await expect.poll(() => page.locator(`#${target}`).evaluate(el => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(1);
+  }
+});
+
+test("following a section link during the intro cancels the scroll lock", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The static layout skips the loader.");
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 10000));
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveClass(/is-loading/);
+  await page.getByRole("link", { name: "Services", exact: true }).dispatchEvent("click");
+  await expect(page).toHaveURL("/");
+  await expect(page.locator("[data-loader]")).toHaveCount(0);
+  const heading = page.locator("#intro-heading");
+  await expect(heading).toBeInViewport();
+  await page.clock.runFor(5000);
+  await expect(heading).toBeInViewport();
+  await expect(page.locator("body")).not.toHaveClass(/is-loading/);
+  expect(await page.evaluate(() => window.dispatchEvent(new WheelEvent("wheel", { cancelable: true })))).toBe(true);
+});
+
 test("static layout matches the original mobile branch", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Static layout is covered on mobile/coarse-pointer devices.");
 
@@ -394,8 +455,8 @@ test("services and contact share a top-aligned responsive grid and direct links"
         sideBySide: rows.left > title.right && Math.abs(rows.top - title.top) < 1,
         stacked: rows.left === title.left && rows.top > title.bottom,
         titleSize: getComputedStyle(header.querySelector("h2")!).fontSize,
-        rowStarts: [...list.querySelectorAll("dd")].map((dd) => dd.getBoundingClientRect().left),
-        icons: list.querySelectorAll("dt svg").length,
+        rowStarts: [...list.querySelectorAll("dd, p")].map((copy) => copy.getBoundingClientRect().left),
+        icons: list.querySelectorAll(":is(dt, h3) svg").length,
       };
     }),
   );
@@ -422,16 +483,25 @@ test("services and contact share a top-aligned responsive grid and direct links"
   await expect(directLinks.first()).toBeHidden();
 });
 
-test("contact details and copyright fit a short phone in both orientations", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "The short static contact layout is covered on mobile.");
+test("mobile footer stacks links and copyright below the contact details", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "The static contact layout is covered on mobile.");
 
   await openLoadedPage(page);
-  for (const viewport of [{ width: 360, height: 640 }, { width: 320, height: 568 }, { width: 568, height: 320 }]) {
-    await page.setViewportSize(viewport);
+  for (const [width, height] of [[360, 640], [320, 568], [375, 667], [568, 320], [687, 817], [864, 393]]) {
+    await page.setViewportSize({ width, height });
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.locator(".copy--contact .content-label")).toBeInViewport({ ratio: 1 });
     await expect(page.locator(".contact-method a")).toHaveCount(3);
     await expect(page.locator(".site-footer span").first()).toBeInViewport({ ratio: 1 });
+
+    const items = await page.locator(".site-footer nav a, .site-footer > span").evaluateAll(
+      (elements) => elements.map((element) => element.getBoundingClientRect().toJSON()),
+    );
+    expect(items).toHaveLength(5);
+    for (const [index, item] of items.entries()) {
+      expect(item.left).toBeCloseTo(items[0].left);
+      if (index) expect(item.top).toBeGreaterThanOrEqual(items[index - 1].bottom);
+    }
 
     const result = await page.evaluate(() => ({
       linksBottom: document.querySelector(".contact-methods")!.getBoundingClientRect().bottom,

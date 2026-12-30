@@ -1,5 +1,3 @@
-import { shouldUseStaticLayout } from "./static-layout";
-
 const loader = document.querySelector<HTMLElement>("[data-loader]");
 const preload = document.querySelector<HTMLElement>("[data-loader-preload]");
 
@@ -43,6 +41,47 @@ function unlockScroll(): void {
   window.removeEventListener("scroll", keepScrollAtTop);
 }
 
+function finishIntro(): void {
+  unlockScroll();
+  document.documentElement.classList.remove("is-loading");
+  document.body.classList.remove("is-loading");
+}
+
+function showSection(target: HTMLElement): void {
+  if (document.body.classList.contains("is-loading")) {
+    loader?.remove();
+    preload?.remove();
+    finishIntro();
+  }
+  if (location.hash) {
+    history.replaceState(history.state, "", location.pathname + location.search);
+  }
+  target.scrollIntoView();
+}
+
+function followSharedLink(): void {
+  const target = document.getElementById(location.hash.slice(1));
+  if (target) showSection(target);
+}
+
+window.addEventListener("hashchange", followSharedLink);
+if (location.hash) window.addEventListener("load", followSharedLink, { once: true });
+
+// Keep real links for copying, new tabs and visitors without JavaScript.
+document.querySelectorAll<HTMLAnchorElement>('.site-footer nav a[href^="#"]').forEach((link) => {
+  link.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const section = document.getElementById(link.hash.slice(1));
+    if (!section) return;
+
+    event.preventDefault();
+    showSection(section);
+    section.tabIndex = -1;
+    section.focus({ preventScroll: true });
+  });
+});
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
@@ -70,31 +109,27 @@ function scheduleSweep(dots: NodeListOf<HTMLElement>, start: number): number {
 }
 
 async function playIntro(loader: HTMLElement): Promise<void> {
-  const isStatic = shouldUseStaticLayout();
-  resetScroll();
-
-  if (!isStatic) {
-    lockScroll();
-    const dots = loader.querySelectorAll<HTMLElement>("[data-loader-dot]");
-
-    const firstEnd = scheduleSweep(dots, 250);
-    const secondEnd = scheduleSweep(dots, firstEnd + dotInterval);
-    await wait(secondEnd);
+  if (!document.body.classList.contains("is-loading")) {
+    loader.remove();
+    preload?.remove();
+    return;
   }
-
+  resetScroll();
+  lockScroll();
+  const dots = loader.querySelectorAll<HTMLElement>("[data-loader-dot]");
+  const firstEnd = scheduleSweep(dots, 250);
+  const secondEnd = scheduleSweep(dots, firstEnd + dotInterval);
+  await wait(secondEnd);
   loader.remove();
   preload?.remove();
 
-  if (!isStatic) {
-    await wait(heroDelay);
-    resetScroll();
-    document.body.classList.add("is-loaded");
-    await waitForHeroEntry();
-    unlockScroll();
-  }
+  await wait(heroDelay);
+  if (!document.body.classList.contains("is-loading")) return;
 
-  document.documentElement.classList.remove("is-loading");
-  document.body.classList.remove("is-loading");
+  resetScroll();
+  document.body.classList.add("is-loaded");
+  await waitForHeroEntry();
+  finishIntro();
 }
 
 if (loader) {
